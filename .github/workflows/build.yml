@@ -1,0 +1,29 @@
+name: Build Orbit Launcher APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip project
+        run: if [ -f OrbitLauncher.zip ]; then unzip -o OrbitLauncher.zip -x 'build.yml'; fi
+
+      - name: Build APK
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          cp base.apk work.apk
+          zip -d work.apk 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/MANIFEST.MF' || true
+          zip -r work.apk assets
+          "$BT/zipalign" -f -p 4 work.apk aligned.apk
+          "$BT/apksigner" sign --ks orbit.keystore --ks-pass pass:orbit123 --out OrbitLauncher.apk aligned.apk
+          "$BT/apksigner" verify OrbitLauncher.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OrbitLauncher-APK
+          path: OrbitLauncher.apk
